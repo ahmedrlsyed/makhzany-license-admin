@@ -271,7 +271,7 @@ function renderList(){
       +   '<span class="name">'+(c.customer ? escapeHtml(c.customer) : 'من غير اسم')+'</span>'
       +   '<span class="chip '+(active?'ok':'off')+'">'+(active?'نشط':'موقوف')+'</span>'
       + '</div>'
-      + '<div class="code">'+c.code+'</div>'
+      + '<div class="code">'+fmtCode(c.code)+'</div>'
       + '<div class="muted">أجهزة: '+(c.devices||0)+' من '+c.max_devices
       +   ' — آخر مراجعة: '+fmtDate(c.last_seen_at)+'</div>'
       + '<div class="row" style="margin-top:10px">'
@@ -281,6 +281,10 @@ function renderList(){
       +     (active?'إيقاف':'تشغيل')+'</button>'
       + '</div></div>';
   }).join('');
+}
+
+function fmtCode(c){
+  return String(c).replace(/[^0-9A-Za-z]/g,'').toUpperCase().replace(/(.{4})/g,'$1-').replace(/-$/,'');
 }
 
 function escapeHtml(s){
@@ -310,7 +314,7 @@ async function issue(){
     if(!r.ok){ toast(r.message || 'مش نافع'); return; }
     lastCodes = r.codes || [];
     $('doneWho').textContent = 'العميل: ' + customer + (lastCodes.length>1 ? (' — ' + lastCodes.length + ' أكواد') : '');
-    $('doneCodes').innerHTML = lastCodes.map(c=>'<div class="code">'+c+'</div>').join('');
+    $('doneCodes').innerHTML = lastCodes.map(c=>'<div class="code">'+fmtCode(c)+'</div>').join('');
     $('sheetNew').classList.remove('open');
     $('sheetDone').classList.add('open');
     $('cust').value=''; $('cnt').value='1'; $('devs').value='1';
@@ -323,7 +327,7 @@ async function issue(){
 async function openDevices(code){
   currentCode = code;
   $('devTitle').textContent = code.customer || 'من غير اسم';
-  $('devCode').textContent = code.code;
+  $('devCode').textContent = fmtCode(code.code);
   $('devList').innerHTML = '<p class="muted">بيحمّل...</p>';
   show('scrDevices');
   try{
@@ -366,9 +370,9 @@ $('btnNew').onclick = ()=> $('sheetNew').classList.add('open');
 $('btnCloseSheet').onclick = ()=> $('sheetNew').classList.remove('open');
 $('btnIssue').onclick = issue;
 $('btnDoneClose').onclick = ()=>{ $('sheetDone').classList.remove('open'); };
-$('btnCopyAll').onclick = ()=> copyText(lastCodes.join('\n'));
+$('btnCopyAll').onclick = ()=> copyText(lastCodes.map(fmtCode).join('\n'));
 $('btnShare').onclick = ()=>{
-  const text = 'كود تفعيل برنامج مخزني:\n' + lastCodes.join('\n')
+  const text = 'كود تفعيل برنامج مخزني:\n' + lastCodes.map(fmtCode).join('\n')
     + '\n\nافتح البرنامج، واكتب الكود في شاشة التفعيل.';
   if(navigator.share){ navigator.share({text}).catch(()=>{}); }
   else { copyText(text); }
@@ -381,7 +385,7 @@ $('list').addEventListener('click', (e)=>{
   if(!b) return;
   const c = codes[parseInt(b.dataset.i,10)];
   if(!c) return;
-  if(b.dataset.act==='copy') copyText(c.code);
+  if(b.dataset.act==='copy') copyText(fmtCode(c.code));
   if(b.dataset.act==='devices') openDevices(c);
   if(b.dataset.act==='toggle') toggleStatus(c);
 });
