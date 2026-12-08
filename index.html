@@ -143,13 +143,27 @@
       </div>
     </div>
     <div style="height:12px"></div>
-    <label for="days">مدة الكود (بالأيام — 0 يعني دائم)</label>
-    <input id="days" type="number" inputmode="numeric" value="365" min="0" max="3650">
-    <div class="row" style="margin-top:8px">
-      <button class="btn small sec" data-days="30">شهر</button>
-      <button class="btn small sec" data-days="90">3 شهور</button>
-      <button class="btn small sec" data-days="365">سنة</button>
-      <button class="btn small sec" data-days="0">دائم</button>
+    <div class="row" style="margin-top:4px">
+      <button class="btn small" id="btnModeMonths">بالشهور</button>
+      <button class="btn small sec" id="btnModeDates">من تاريخ لتاريخ</button>
+    </div>
+    <div id="boxMonths">
+      <label for="months">عدد الشهور (0 يعني دائم)</label>
+      <input id="months" type="number" inputmode="numeric" value="12" min="0" max="120">
+      <div class="row" style="margin-top:8px">
+        <button class="btn small sec" data-months="1">شهر</button>
+        <button class="btn small sec" data-months="3">3 شهور</button>
+        <button class="btn small sec" data-months="6">6 شهور</button>
+        <button class="btn small sec" data-months="12">سنة</button>
+        <button class="btn small sec" data-months="0">دائم</button>
+      </div>
+    </div>
+    <div id="boxDates" style="display:none">
+      <label for="starts">ابتداء من</label>
+      <input id="starts" type="date" dir="ltr">
+      <label for="ends" style="margin-top:10px">انتهاء في</label>
+      <input id="ends" type="date" dir="ltr">
+      <p class="muted" style="margin-top:6px">سيب «انتهاء في» فاضي لو عايز الكود يشتغل من غير نهاية.</p>
     </div>
     <button class="btn" id="btnIssue">اعمل الكود</button>
     <button class="btn sec" id="btnCloseSheet">إلغاء</button>
@@ -305,6 +319,7 @@ function renderList(){
       + '<div class="code">'+fmtCode(c.code)+'</div>'
       + '<div class="muted">أجهزة: '+(c.devices||0)+' من '+c.max_devices
       +   ' — آخر مراجعة: '+fmtDate(c.last_seen_at)+'</div>'
+      + '<div class="muted" style="margin-top:4px">بدأ في: '+(c.starts_at ? fmtDay(c.starts_at) : fmtDay(c.created_at))+'</div>'
       + '<div class="muted" style="margin-top:4px;font-weight:700;color:'+((daysLeft(c.expires_at) !== null && daysLeft(c.expires_at) < 0) ? '#b3261e' : '#15201d')+'">'
       +   expiryText(c.expires_at) + '</div>'
       + '<div class="row" style="margin-top:10px">'
@@ -321,6 +336,13 @@ function daysLeft(iso){
   if(!iso) return null;
   const ms = new Date(iso).getTime() - Date.now();
   return Math.ceil(ms / 86400000);
+}
+
+function fmtDay(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  const two = (n)=> String(n).padStart(2,'0');
+  return two(d.getDate())+'/'+two(d.getMonth()+1)+'/'+d.getFullYear();
 }
 
 function expiryText(iso){
@@ -357,18 +379,29 @@ async function issue(){
   const customer = $('cust').value.trim();
   const count = parseInt($('cnt').value || '1', 10);
   const max_devices = parseInt($('devs').value || '1', 10);
-  const days = Math.max(0, parseInt($('days').value || '0', 10));
+  const months = Math.max(0, parseInt($('months').value || '0', 10));
+  const starts = $('starts').value || '';
+  const ends = $('ends').value || '';
+  if(newMode === 'dates' && starts && ends && ends < starts){ toast('تاريخ الانتهاء قبل البداية'); return; }
   if(!customer){ toast('اكتب اسم العميل'); return; }
   $('btnIssue').disabled = true;
   try{
-    const r = await rpc('issue', {customer, count, max_devices, days});
+    const payload = {customer, count, max_devices};
+    if(newMode === 'dates'){
+      if(starts) payload.starts_at = starts;
+      if(ends) payload.ends_at = ends;
+    } else {
+      payload.months = months;
+    }
+    const r = await rpc('issue', payload);
     if(!r.ok){ toast(r.message || 'مش نافع'); return; }
     lastCodes = r.codes || [];
     $('doneWho').textContent = 'العميل: ' + customer + (lastCodes.length>1 ? (' — ' + lastCodes.length + ' أكواد') : '');
     $('doneCodes').innerHTML = lastCodes.map(c=>'<div class="code">'+fmtCode(c)+'</div>').join('');
     $('sheetNew').classList.remove('open');
     $('sheetDone').classList.add('open');
-    $('cust').value=''; $('cnt').value='1'; $('devs').value='1'; $('days').value='365';
+    $('cust').value=''; $('cnt').value='1'; $('devs').value='1'; $('months').value='12';
+    $('starts').value=''; $('ends').value='';
     loadList();
   }catch(e){ toast(e.message); }
   finally{ $('btnIssue').disabled = false; }
@@ -431,7 +464,17 @@ $('btnShare').onclick = ()=>{
 $('btnBack').onclick = ()=>{ show('scrMain'); loadList(); };
 $('btnRenew').onclick = doRenew;
 $('btnRenewClose').onclick = ()=>{ $('sheetRenew').classList.remove('open'); };
-document.querySelectorAll('[data-days]').forEach(b=>{ b.onclick = ()=> $('days').value = b.dataset.days; });
+let newMode = 'months';
+function setMode(m){
+  newMode = m;
+  $('boxMonths').style.display = m === 'months' ? '' : 'none';
+  $('boxDates').style.display = m === 'dates' ? '' : 'none';
+  $('btnModeMonths').className = 'btn small ' + (m === 'months' ? '' : 'sec');
+  $('btnModeDates').className = 'btn small ' + (m === 'dates' ? '' : 'sec');
+}
+$('btnModeMonths').onclick = ()=> setMode('months');
+$('btnModeDates').onclick = ()=> setMode('dates');
+document.querySelectorAll('[data-months]').forEach(b=>{ b.onclick = ()=> $('months').value = b.dataset.months; });
 document.querySelectorAll('[data-rdays]').forEach(b=>{ b.onclick = ()=> $('rdays').value = b.dataset.rdays; });
 $('q').addEventListener('input', ()=>{ clearTimeout(window._qt); window._qt = setTimeout(loadList, 350); });
 
@@ -450,7 +493,9 @@ let renewTarget = null;
 
 function openRenew(c){
   renewTarget = c;
-  $('renewWho').textContent = (c.customer || 'من غير اسم') + ' — ' + fmtCode(c.code) + ' — ' + expiryText(c.expires_at);
+  $('renewWho').textContent = (c.customer || 'من غير اسم') + ' — ' + fmtCode(c.code)
+    + ' — بدأ ' + (c.starts_at ? fmtDay(c.starts_at) : fmtDay(c.created_at))
+    + ' — ' + expiryText(c.expires_at);
   $('rdays').value = 90;
   $('rfromtoday').checked = false;
   $('sheetRenew').classList.add('open');
