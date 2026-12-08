@@ -142,6 +142,15 @@
         <input id="devs" type="number" inputmode="numeric" value="1" min="1" max="50">
       </div>
     </div>
+    <div style="height:12px"></div>
+    <label for="days">مدة الكود (بالأيام — 0 يعني دائم)</label>
+    <input id="days" type="number" inputmode="numeric" value="365" min="0" max="3650">
+    <div class="row" style="margin-top:8px">
+      <button class="btn small sec" data-days="30">شهر</button>
+      <button class="btn small sec" data-days="90">3 شهور</button>
+      <button class="btn small sec" data-days="365">سنة</button>
+      <button class="btn small sec" data-days="0">دائم</button>
+    </div>
     <button class="btn" id="btnIssue">اعمل الكود</button>
     <button class="btn sec" id="btnCloseSheet">إلغاء</button>
   </div>
@@ -156,6 +165,28 @@
     <button class="btn" id="btnCopyAll">انسخ الكود</button>
     <button class="btn sec" id="btnShare">ابعت على واتساب</button>
     <button class="btn sec" id="btnDoneClose">تم</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheetRenew">
+  <div class="inner">
+    <h3>تجديد الكود</h3>
+    <p class="muted" id="renewWho"></p>
+    <label for="rdays">المدة المضافة (بالأيام — 0 يعني دائم)</label>
+    <input id="rdays" type="number" inputmode="numeric" value="90" min="0" max="3650">
+    <div class="row" style="margin-top:8px">
+      <button class="btn small sec" data-rdays="30">شهر</button>
+      <button class="btn small sec" data-rdays="90">3 شهور</button>
+      <button class="btn small sec" data-rdays="180">6 شهور</button>
+      <button class="btn small sec" data-rdays="365">سنة</button>
+      <button class="btn small sec" data-rdays="0">دائم</button>
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:14px;color:#15201d">
+      <input type="checkbox" id="rfromtoday" style="width:22px;height:22px">
+      <span>احسب من النهارده (مش من تاريخ الانتهاء)</span>
+    </label>
+    <button class="btn" id="btnRenew">جدّد</button>
+    <button class="btn sec" id="btnRenewClose">إلغاء</button>
   </div>
 </div>
 
@@ -274,13 +305,32 @@ function renderList(){
       + '<div class="code">'+fmtCode(c.code)+'</div>'
       + '<div class="muted">أجهزة: '+(c.devices||0)+' من '+c.max_devices
       +   ' — آخر مراجعة: '+fmtDate(c.last_seen_at)+'</div>'
+      + '<div class="muted" style="margin-top:4px;font-weight:700;color:'+((daysLeft(c.expires_at) !== null && daysLeft(c.expires_at) < 0) ? '#b3261e' : '#15201d')+'">'
+      +   expiryText(c.expires_at) + '</div>'
       + '<div class="row" style="margin-top:10px">'
       +   '<button class="btn small" data-act="copy" data-i="'+i+'">نسخ</button>'
       +   '<button class="btn small sec" data-act="devices" data-i="'+i+'">الأجهزة</button>'
+      +   '<button class="btn small sec" data-act="renew" data-i="'+i+'">تجديد</button>'
       +   '<button class="btn small '+(active?'danger':'sec')+'" data-act="toggle" data-i="'+i+'">'
       +     (active?'إيقاف':'تشغيل')+'</button>'
       + '</div></div>';
   }).join('');
+}
+
+function daysLeft(iso){
+  if(!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  return Math.ceil(ms / 86400000);
+}
+
+function expiryText(iso){
+  if(!iso) return 'دائم — مفيش انتهاء';
+  const left = daysLeft(iso);
+  const d = new Date(iso);
+  const two = (n)=> String(n).padStart(2,'0');
+  const date = two(d.getDate())+'/'+two(d.getMonth()+1)+'/'+d.getFullYear();
+  if(left < 0) return 'انتهى في ' + date;
+  return 'ينتهي: ' + date + ' — باقي ' + left + ' يوم';
 }
 
 function fmtCode(c){
@@ -307,17 +357,18 @@ async function issue(){
   const customer = $('cust').value.trim();
   const count = parseInt($('cnt').value || '1', 10);
   const max_devices = parseInt($('devs').value || '1', 10);
+  const days = Math.max(0, parseInt($('days').value || '0', 10));
   if(!customer){ toast('اكتب اسم العميل'); return; }
   $('btnIssue').disabled = true;
   try{
-    const r = await rpc('issue', {customer, count, max_devices});
+    const r = await rpc('issue', {customer, count, max_devices, days});
     if(!r.ok){ toast(r.message || 'مش نافع'); return; }
     lastCodes = r.codes || [];
     $('doneWho').textContent = 'العميل: ' + customer + (lastCodes.length>1 ? (' — ' + lastCodes.length + ' أكواد') : '');
     $('doneCodes').innerHTML = lastCodes.map(c=>'<div class="code">'+fmtCode(c)+'</div>').join('');
     $('sheetNew').classList.remove('open');
     $('sheetDone').classList.add('open');
-    $('cust').value=''; $('cnt').value='1'; $('devs').value='1';
+    $('cust').value=''; $('cnt').value='1'; $('devs').value='1'; $('days').value='365';
     loadList();
   }catch(e){ toast(e.message); }
   finally{ $('btnIssue').disabled = false; }
@@ -378,6 +429,10 @@ $('btnShare').onclick = ()=>{
   else { copyText(text); }
 };
 $('btnBack').onclick = ()=>{ show('scrMain'); loadList(); };
+$('btnRenew').onclick = doRenew;
+$('btnRenewClose').onclick = ()=>{ $('sheetRenew').classList.remove('open'); };
+document.querySelectorAll('[data-days]').forEach(b=>{ b.onclick = ()=> $('days').value = b.dataset.days; });
+document.querySelectorAll('[data-rdays]').forEach(b=>{ b.onclick = ()=> $('rdays').value = b.dataset.rdays; });
 $('q').addEventListener('input', ()=>{ clearTimeout(window._qt); window._qt = setTimeout(loadList, 350); });
 
 $('list').addEventListener('click', (e)=>{
@@ -387,8 +442,34 @@ $('list').addEventListener('click', (e)=>{
   if(!c) return;
   if(b.dataset.act==='copy') copyText(fmtCode(c.code));
   if(b.dataset.act==='devices') openDevices(c);
+  if(b.dataset.act==='renew') openRenew(c);
   if(b.dataset.act==='toggle') toggleStatus(c);
 });
+
+let renewTarget = null;
+
+function openRenew(c){
+  renewTarget = c;
+  $('renewWho').textContent = (c.customer || 'من غير اسم') + ' — ' + fmtCode(c.code) + ' — ' + expiryText(c.expires_at);
+  $('rdays').value = 90;
+  $('rfromtoday').checked = false;
+  $('sheetRenew').classList.add('open');
+}
+
+async function doRenew(){
+  if(!renewTarget) return;
+  const days = Math.max(0, parseInt($('rdays').value || '0', 10));
+  const from = $('rfromtoday').checked ? 'today' : 'expiry';
+  $('btnRenew').disabled = true;
+  try{
+    const r = await rpc('renew', {code: renewTarget.code, days, from});
+    if(!r.ok){ toast(r.message || 'مش نافع'); return; }
+    $('sheetRenew').classList.remove('open');
+    toast('اتجدد');
+    loadList();
+  }catch(e){ toast(e.message); }
+  finally{ $('btnRenew').disabled = false; }
+}
 
 async function toggleStatus(c){
   const action = c.status === 'active' ? 'suspend' : 'resume';
