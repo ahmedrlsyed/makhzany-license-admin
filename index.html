@@ -163,8 +163,8 @@
 
 <script>
 /* ====== إعدادات السيرفر (مشروع Omni) ====== */
-const SUPABASE_URL = '';
-const ANON_KEY = ''; /* بيتحط بعد ما مشروع التراخيص يتعمل */
+const SUPABASE_URL = 'https://gmlrmapihjndcdepifhm.supabase.co';
+const ANON_KEY = 'sb_publishable_rDDHk6hkpWFnrsvTTH_Z9w_hY7n6E6F';
 /* ========================================== */
 
 const $ = (id) => document.getElementById(id);
@@ -184,7 +184,7 @@ function toast(msg, ms){
 async function rpc(action, payload){
   const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/lic_admin', {
     method:'POST',
-    headers:{'apikey':ANON_KEY,'Authorization':'Bearer '+ANON_KEY,'Content-Type':'application/json'},
+    headers:{'apikey':ANON_KEY,'Content-Type':'application/json'},
     body: JSON.stringify({p_secret: store.secret, p_action: action, p_payload: payload || {}})
   });
   if(!res.ok){
@@ -198,7 +198,7 @@ async function rpc(action, payload){
 async function rpcSetup(secret){
   const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/lic_admin_setup', {
     method:'POST',
-    headers:{'apikey':ANON_KEY,'Authorization':'Bearer '+ANON_KEY,'Content-Type':'application/json'},
+    headers:{'apikey':ANON_KEY,'Content-Type':'application/json'},
     body: JSON.stringify({p_secret: secret})
   });
   return await res.json();
