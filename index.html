@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d5c4f">
+<title>تراخيص مخزني</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#f4f6f5; --card:#fff; --ink:#15201d; --muted:#6b7a75;
+    --brand:#0d5c4f; --brand-2:#0f7a67; --danger:#b3261e; --ok:#1b7f4b;
+    --line:#dfe5e2; --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;font-size:17px}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;
+    padding:14px 16px;display:flex;align-items:center;gap:10px;
+    box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  header h1{font-size:19px;margin:0;flex:1;font-weight:700}
+  header button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;
+    padding:9px 12px;font-size:15px;font-family:inherit}
+  main{padding:14px;max-width:720px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:12px;
+    box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid var(--line)}
+  label{display:block;font-size:15px;color:var(--muted);margin:0 0 6px}
+  input{width:100%;padding:15px 14px;font-size:18px;font-family:inherit;
+    border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+  input:focus{outline:none;border-color:var(--brand-2)}
+  .btn{display:block;width:100%;padding:17px;font-size:19px;font-weight:700;
+    font-family:inherit;border:0;border-radius:16px;background:var(--brand);color:#fff;
+    margin-top:12px;cursor:pointer}
+  .btn:active{transform:scale(.99)}
+  .btn.sec{background:#e8efec;color:var(--brand)}
+  .btn.danger{background:#fdeceb;color:var(--danger)}
+  .btn.small{width:auto;display:inline-block;padding:11px 16px;font-size:15px;
+    font-weight:600;margin:0 6px 0 0;border-radius:12px}
+  .btn[disabled]{opacity:.55}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .code{font-family:ui-monospace,Consolas,monospace;font-size:20px;letter-spacing:1.5px;
+    direction:ltr;text-align:center;font-weight:700;background:#f0f5f3;border-radius:12px;
+    padding:14px 10px;margin:8px 0;word-break:break-all}
+  .chip{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700}
+  .chip.ok{background:#e3f4ea;color:var(--ok)}
+  .chip.off{background:#fdeceb;color:var(--danger)}
+  .muted{color:var(--muted);font-size:14px}
+  .name{font-size:18px;font-weight:700}
+  h2{font-size:17px;margin:18px 4px 10px;color:var(--muted);font-weight:600}
+  #toast{position:fixed;inset-inline:16px;bottom:calc(20px + env(safe-area-inset-bottom));
+    background:#15201d;color:#fff;padding:14px 16px;border-radius:14px;font-size:16px;
+    opacity:0;transform:translateY(12px);transition:.22s;pointer-events:none;z-index:50;text-align:center}
+  #toast.show{opacity:1;transform:none}
+  .sheet{position:fixed;inset:0;background:rgba(10,20,18,.45);display:none;
+    align-items:flex-end;z-index:40}
+  .sheet.open{display:flex}
+  .sheet .inner{background:#fff;width:100%;max-width:720px;margin:0 auto;
+    border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+  .sheet h3{margin:0 0 14px;font-size:19px}
+  .hide{display:none!important}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{flex:1 1 40%;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+  .stat b{display:block;font-size:22px}
+</style>
+</head>
+<body>
+<header>
+  <h1>تراخيص مخزني</h1>
+  <button id="btnReload" title="تحديث">تحديث</button>
+  <button id="btnOut" class="hide" title="خروج">خروج</button>
+</header>
+
+<main>
+  <!-- شاشة الدخول -->
+  <section id="scrLogin" class="hide">
+    <div class="card">
+      <label for="pw">باسورد الإدارة</label>
+      <input id="pw" type="password" inputmode="text" autocomplete="current-password" placeholder="اكتب الباسورد">
+      <button class="btn" id="btnLogin">دخول</button>
+      <p class="muted" id="loginHint"></p>
+    </div>
+  </section>
+
+  <!-- شاشة أول مرة: ظبط الباسورد -->
+  <section id="scrSetup" class="hide">
+    <div class="card">
+      <h2 style="margin-top:0">أول مرة: اختار باسورد الإدارة</h2>
+      <p class="muted">الباسورد ده بيحمي كل الأكواد. اختاره من الرابط اللي وصلك، ومتقولهوش لحد.</p>
+      <label for="pw1">الباسورد</label>
+      <input id="pw1" type="password" placeholder="8 حروف على الأقل">
+      <div style="height:10px"></div>
+      <label for="pw2">تأكيد الباسورد</label>
+      <input id="pw2" type="password" placeholder="اكتبه تاني">
+      <button class="btn" id="btnSetup">حفظ الباسورد</button>
+    </div>
+  </section>
+
+  <!-- الشاشة الرئيسية -->
+  <section id="scrMain" class="hide">
+    <button class="btn" id="btnNew">➕ كود جديد لعميل</button>
+
+    <div class="card" style="margin-top:12px">
+      <input id="q" placeholder="دور باسم العميل أو الكود">
+      <div class="row" style="margin-top:10px">
+        <span class="muted" id="countText">—</span>
+      </div>
+    </div>
+
+    <div id="list"></div>
+  </section>
+
+  <!-- شاشة الأجهزة -->
+  <section id="scrDevices" class="hide">
+    <button class="btn sec" id="btnBack">رجوع</button>
+    <div class="card" style="margin-top:12px">
+      <div class="name" id="devTitle">—</div>
+      <div class="code" id="devCode">—</div>
+      <div id="devList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- شيت كود جديد -->
+<div class="sheet" id="sheetNew">
+  <div class="inner">
+    <h3>كود جديد</h3>
+    <label for="cust">اسم العميل / المحل</label>
+    <input id="cust" placeholder="مثال: محل النور - المنصورة">
+    <div style="height:12px"></div>
+    <div class="row">
+      <div style="flex:1">
+        <label for="cnt">عدد الأكواد</label>
+        <input id="cnt" type="number" inputmode="numeric" value="1" min="1" max="50">
+      </div>
+      <div style="flex:1">
+        <label for="devs">عدد الأجهزة للكود</label>
+        <input id="devs" type="number" inputmode="numeric" value="1" min="1" max="50">
+      </div>
+    </div>
+    <button class="btn" id="btnIssue">اعمل الكود</button>
+    <button class="btn sec" id="btnCloseSheet">إلغاء</button>
+  </div>
+</div>
+
+<!-- شيت نتيجة الكود -->
+<div class="sheet" id="sheetDone">
+  <div class="inner">
+    <h3>الكود جاهز</h3>
+    <p class="muted" id="doneWho"></p>
+    <div id="doneCodes"></div>
+    <button class="btn" id="btnCopyAll">انسخ الكود</button>
+    <button class="btn sec" id="btnShare">ابعت على واتساب</button>
+    <button class="btn sec" id="btnDoneClose">تم</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ====== إعدادات السيرفر (مشروع Omni) ====== */
+const SUPABASE_URL = 'https://ctkpqxnvhnuztdzvzoob.supabase.co';
+const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0a3BxeG52aG51enRkenZ6b29iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NjYyNTMsImV4cCI6MjEwMzQ0MjI1M30.zZVqofUaAz7bCFkjNKvxZ-kh-FfPJ4tKOwDXtOJoYzU';
+/* ========================================== */
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get secret(){ return localStorage.getItem('mkh_admin_secret') || ''; },
+  set secret(v){ v ? localStorage.setItem('mkh_admin_secret', v) : localStorage.removeItem('mkh_admin_secret'); }
+};
+
+let codes = [];
+let currentCode = null;
+
+function toast(msg, ms){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), ms||2600);
+}
+
+async function rpc(action, payload){
+  const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/lic_admin', {
+    method:'POST',
+    headers:{'apikey':ANON_KEY,'Authorization':'Bearer '+ANON_KEY,'Content-Type':'application/json'},
+    body: JSON.stringify({p_secret: store.secret, p_action: action, p_payload: payload || {}})
+  });
+  if(!res.ok){
+    let detail = '';
+    try { detail = (await res.text()).slice(0,200); } catch(e){}
+    throw new Error('السيرفر رد بخطأ ('+res.status+') ' + detail);
+  }
+  return await res.json();
+}
+
+async function rpcSetup(secret){
+  const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/lic_admin_setup', {
+    method:'POST',
+    headers:{'apikey':ANON_KEY,'Authorization':'Bearer '+ANON_KEY,'Content-Type':'application/json'},
+    body: JSON.stringify({p_secret: secret})
+  });
+  return await res.json();
+}
+
+function show(screen){
+  ['scrLogin','scrSetup','scrMain','scrDevices'].forEach(id=>{
+    $(id).classList.toggle('hide', id !== screen);
+  });
+  $('btnOut').classList.toggle('hide', screen === 'scrLogin' || screen === 'scrSetup');
+}
+
+function fmtDate(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  const two = (n)=> String(n).padStart(2,'0');
+  return two(d.getDate())+'/'+two(d.getMonth()+1)+'/'+d.getFullYear()+' '+two(d.getHours())+':'+two(d.getMinutes());
+}
+
+/* ---------- الدخول ---------- */
+async function doLogin(){
+  const pw = $('pw').value.trim();
+  if(!pw){ toast('اكتب الباسورد'); return; }
+  store.secret = pw;
+  try{
+    const r = await rpc('ping', {});
+    if(r.ok){ await loadList(); show('scrMain'); $('pw').value=''; return; }
+    if(r.reason === 'not_setup'){ store.secret=''; show('scrSetup'); return; }
+    store.secret='';
+    $('loginHint').textContent = r.message || 'الباسورد غلط';
+    toast(r.message || 'الباسورد غلط');
+  }catch(e){
+    store.secret='';
+    toast(e.message);
+  }
+}
+
+async function doSetup(){
+  const a = $('pw1').value.trim(), b = $('pw2').value.trim();
+  if(a.length < 8){ toast('الباسورد لازم 8 حروف على الأقل'); return; }
+  if(a !== b){ toast('الباسوردين مش زي بعض'); return; }
+  try{
+    const r = await rpcSetup(a);
+    if(!r.ok){ toast(r.message || 'مش نافع'); return; }
+    store.secret = a;
+    $('pw1').value=''; $('pw2').value='';
+    await loadList(); show('scrMain');
+    toast('تم ظبط الباسورد');
+  }catch(e){ toast(e.message); }
+}
+
+/* ---------- القايمة ---------- */
+async function loadList(){
+  try{
+    const r = await rpc('list', {q: $('q').value.trim()});
+    if(!r.ok){ if(r.reason==='bad_secret'||r.reason==='locked'){ store.secret=''; show('scrLogin'); } toast(r.message||'خطأ'); return; }
+    codes = r.codes || [];
+    renderList();
+  }catch(e){ toast(e.message); }
+}
+
+function renderList(){
+  const box = $('list');
+  $('countText').textContent = codes.length ? (codes.length + ' كود') : 'مفيش أكواد';
+  if(!codes.length){ box.innerHTML = '<div class="card muted">لسه مفيش أكواد. دوس "كود جديد لعميل".</div>'; return; }
+  box.innerHTML = codes.map((c, i) => {
+    const active = c.status === 'active';
+    return '<div class="card" data-i="'+i+'">'
+      + '<div class="row" style="justify-content:space-between">'
+      +   '<span class="name">'+(c.customer ? escapeHtml(c.customer) : 'من غير اسم')+'</span>'
+      +   '<span class="chip '+(active?'ok':'off')+'">'+(active?'نشط':'موقوف')+'</span>'
+      + '</div>'
+      + '<div class="code">'+c.code+'</div>'
+      + '<div class="muted">أجهزة: '+(c.devices||0)+' من '+c.max_devices
+      +   ' — آخر مراجعة: '+fmtDate(c.last_seen_at)+'</div>'
+      + '<div class="row" style="margin-top:10px">'
+      +   '<button class="btn small" data-act="copy" data-i="'+i+'">نسخ</button>'
+      +   '<button class="btn small sec" data-act="devices" data-i="'+i+'">الأجهزة</button>'
+      +   '<button class="btn small '+(active?'danger':'sec')+'" data-act="toggle" data-i="'+i+'">'
+      +     (active?'إيقاف':'تشغيل')+'</button>'
+      + '</div></div>';
+  }).join('');
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, (m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); toast('اتنسخ'); }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('اتنسخ'); }catch(_){ toast('مش قادر ينسخ، اكتبه بإيدك'); }
+    document.body.removeChild(ta);
+  }
+}
+
+/* ---------- كود جديد ---------- */
+let lastCodes = [];
+async function issue(){
+  const customer = $('cust').value.trim();
+  const count = parseInt($('cnt').value || '1', 10);
+  const max_devices = parseInt($('devs').value || '1', 10);
+  if(!customer){ toast('اكتب اسم العميل'); return; }
+  $('btnIssue').disabled = true;
+  try{
+    const r = await rpc('issue', {customer, count, max_devices});
+    if(!r.ok){ toast(r.message || 'مش نافع'); return; }
+    lastCodes = r.codes || [];
+    $('doneWho').textContent = 'العميل: ' + customer + (lastCodes.length>1 ? (' — ' + lastCodes.length + ' أكواد') : '');
+    $('doneCodes').innerHTML = lastCodes.map(c=>'<div class="code">'+c+'</div>').join('');
+    $('sheetNew').classList.remove('open');
+    $('sheetDone').classList.add('open');
+    $('cust').value=''; $('cnt').value='1'; $('devs').value='1';
+    loadList();
+  }catch(e){ toast(e.message); }
+  finally{ $('btnIssue').disabled = false; }
+}
+
+/* ---------- الأجهزة ---------- */
+async function openDevices(code){
+  currentCode = code;
+  $('devTitle').textContent = code.customer || 'من غير اسم';
+  $('devCode').textContent = code.code;
+  $('devList').innerHTML = '<p class="muted">بيحمّل...</p>';
+  show('scrDevices');
+  try{
+    const r = await rpc('devices', {code: code.code});
+    if(!r.ok){ toast(r.message||'خطأ'); return; }
+    const ds = r.devices || [];
+    $('devList').innerHTML = ds.length ? ds.map((d,i)=>{
+      const removed = d.status !== 'active';
+      return '<div class="card" style="margin:10px 0 0">'
+        + '<div class="code" style="font-size:16px">'+d.device_code+'</div>'
+        + '<div class="muted">'+(removed?'اتشال':'شغال')+' — أول مرة: '+fmtDate(d.first_seen)
+        + ' — آخر مرة: '+fmtDate(d.last_seen)+' — إصدار: '+(d.app_version||'—')+'</div>'
+        + (removed?'':'<div class="row" style="margin-top:10px"><button class="btn small danger" data-dev="'+i+'">شيل الجهاز</button></div>')
+        + '</div>';
+    }).join('') : '<p class="muted">مفيش أجهزة مفعّلة بالكود ده لسه.</p>';
+    $('devList').querySelectorAll('[data-dev]').forEach(b=>{
+      b.onclick = ()=> removeDevice(ds[parseInt(b.dataset.dev,10)].device_code);
+    });
+  }catch(e){ toast(e.message); }
+}
+
+async function removeDevice(device){
+  if(!currentCode) return;
+  if(!confirm('تشيل الجهاز ده من الترخيص؟ البرنامج عليه هيقف بعد المراجعة الجاية.')) return;
+  try{
+    const r = await rpc('remove_device', {code: currentCode.code, device});
+    if(!r.ok){ toast(r.message||'مش نافع'); return; }
+    toast('اتشال');
+    openDevices(currentCode);
+  }catch(e){ toast(e.message); }
+}
+
+/* ---------- ربط الأزرار ---------- */
+$('btnLogin').onclick = doLogin;
+$('pw').addEventListener('keydown', (e)=>{ if(e.key==='Enter') doLogin(); });
+$('btnSetup').onclick = doSetup;
+$('btnReload').onclick = ()=>{ if(!$('scrMain').classList.contains('hide')) loadList(); else toast('اتحدّث'); };
+$('btnOut').onclick = ()=>{ store.secret=''; codes=[]; show('scrLogin'); };
+$('btnNew').onclick = ()=> $('sheetNew').classList.add('open');
+$('btnCloseSheet').onclick = ()=> $('sheetNew').classList.remove('open');
+$('btnIssue').onclick = issue;
+$('btnDoneClose').onclick = ()=>{ $('sheetDone').classList.remove('open'); };
+$('btnCopyAll').onclick = ()=> copyText(lastCodes.join('\n'));
+$('btnShare').onclick = ()=>{
+  const text = 'كود تفعيل برنامج مخزني:\n' + lastCodes.join('\n')
+    + '\n\nافتح البرنامج، واكتب الكود في شاشة التفعيل.';
+  if(navigator.share){ navigator.share({text}).catch(()=>{}); }
+  else { copyText(text); }
+};
+$('btnBack').onclick = ()=>{ show('scrMain'); loadList(); };
+$('q').addEventListener('input', ()=>{ clearTimeout(window._qt); window._qt = setTimeout(loadList, 350); });
+
+$('list').addEventListener('click', (e)=>{
+  const b = e.target.closest('button[data-act]');
+  if(!b) return;
+  const c = codes[parseInt(b.dataset.i,10)];
+  if(!c) return;
+  if(b.dataset.act==='copy') copyText(c.code);
+  if(b.dataset.act==='devices') openDevices(c);
+  if(b.dataset.act==='toggle') toggleStatus(c);
+});
+
+async function toggleStatus(c){
+  const action = c.status === 'active' ? 'suspend' : 'resume';
+  if(action==='suspend' && !confirm('توقف الكود؟ البرنامج عند العميل هيقف بعد المراجعة الجاية (أقصى مدة 7 أيام).')) return;
+  try{
+    const r = await rpc(action, {code: c.code});
+    if(!r.ok){ toast(r.message||'مش نافع'); return; }
+    toast(action==='suspend' ? 'اتوقف' : 'اتشغّل');
+    loadList();
+  }catch(e){ toast(e.message); }
+}
+
+/* ---------- البداية ---------- */
+(async function start(){
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+  if(!store.secret){ show('scrLogin'); return; }
+  try{
+    const r = await rpc('ping', {});
+    if(r.ok){ await loadList(); show('scrMain'); }
+    else if(r.reason === 'not_setup'){ store.secret=''; show('scrSetup'); }
+    else { store.secret=''; show('scrLogin'); $('loginHint').textContent = r.message || ''; }
+  }catch(e){ show('scrLogin'); toast('مفيش نت — ' + e.message); }
+})();
+</script>
+</body>
+</html>
